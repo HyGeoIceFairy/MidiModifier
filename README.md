@@ -2,7 +2,7 @@
 
 把 XM 模块转成多轨 MIDI，或者给已有的 MIDI 调速、移调、改力度和拆分鼓轨。用钢琴卷帘图框选一小节，循环试听修改前后的效果。全程在本机处理。
 
-**[下载 Windows x64 便携版](https://github.com/HyGeoIceFairy/MidiModifier/releases/download/v2.1.0/MidiModifier-2.1.0-Windows.exe)**　·　[最新版本与校验值](https://github.com/HyGeoIceFairy/MidiModifier/releases/latest)　·　[English guide](docs/English.md)　·　[MIT](LICENSE)
+**[下载 Windows x64 便携版](https://github.com/HyGeoIceFairy/MidiModifier/releases/download/v2.1.1/MidiModifier-2.1.1-Windows.exe)**　·　[最新版本与校验值](https://github.com/HyGeoIceFairy/MidiModifier/releases/latest)　·　[English guide](docs/English.md)　·　[MIT](LICENSE)
 
 双击下载的 `.exe` 即可启动，无需安装 Node.js。首启会解压运行环境。此版本未签名，可在发布页核对 SHA-256。
 
@@ -56,6 +56,7 @@ XM 转换保留主要音符、起音力度、声像、速度及常见播放顺�
 - 识别 Fxx 速度与每行 tick 数、Bxx 顺序跳转、Dxx 换段、E6x 有限循环、EEx 行延长、EDx 音符延迟、ECx 切音、Kxx 释放、Cxx 音量、Gxx 全局音量、8xx 声像及部分音量列指令。遇到向后跳转时输出首轮，F00 按本行后结束处理。最多展开 262,144 行。
 - XM 通道跳过 MIDI 第 10 通道，每 15 个旋律通道使用一个 MIDI 端口。多端口文件需宿主软件支持。音长按下次触发、放键、切音或曲终估算。仅提取乐谱，不渲染 PCM。
 - MIDI 的固定和比例模式在未修改其他参数时只改速度数据。缺少起始速度按照 120 BPM 分析，变速时补写零时刻标记。多轨同时刻有冲突速度时按轨道和事件顺序取最后一项。
+- 从 2.1.1 起，若写入软件在标记等元事件后沿用上一条通道消息的状态，导入时会提示并在内存中补全省略的状态字节。另存会写入补全后的数据并更新轨道长度。不会跨轨道、SysEx 或转义事件推断状态。
 - 校正模式按完整速度图换算每个绝对位置，再四舍五入至最近的 Tick。短音可能被舍入到同一 Tick。MIDI 速度为整数微秒，预计和实际时长可有小幅差异。时长含尾部留白。
 - 解析与转换在独立工作线程中执行。输出经重新解析后在目标目录先写临时文件并刷新，再原子替换。文件头扩展及未知区块保留。完整末轨之后的重复尾部会提示并省略。Format 2、SMPTE、RIFF/RMID 和 MIDI 2.0 Clip 暂不支持。
 

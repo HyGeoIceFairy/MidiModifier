@@ -1,6 +1,6 @@
 # MidiModifier for Windows
 
-[Download v2.1.0 for Windows x64](https://github.com/HyGeoIceFairy/MidiModifier/releases/download/v2.1.0/MidiModifier-2.1.0-Windows.exe) · [Latest release and SHA-256](https://github.com/HyGeoIceFairy/MidiModifier/releases/latest) · [中文说明](../README.md)
+[Download v2.1.1 for Windows x64](https://github.com/HyGeoIceFairy/MidiModifier/releases/download/v2.1.1/MidiModifier-2.1.1-Windows.exe) · [Latest release and SHA-256](https://github.com/HyGeoIceFairy/MidiModifier/releases/latest) · [中文说明](../README.md)
 
 MidiModifier converts FastTracker II modules into multi-track MIDI and edits tempo, pitch, velocity and track selection offline. The app has a Simplified Chinese interface. The portable executable is unsigned and includes its runtime.
 
@@ -31,6 +31,7 @@ The speaker and **S** buttons in the track list affect both preview and normal e
 ## Limits
 
 - Standard MIDI files in formats 0 and 1 with PPQ timing, and XM 1.04 modules. Up to 64 MB per input and two million MIDI events.
+- Starting with 2.1.1, MidiModifier can restore a missing channel status byte after a marker or other meta event. It shows a notice and leaves the source file untouched. Recovery never crosses tracks, SysEx or escape events. Keep **原速** selected and export to a new file to save a compatible copy.
 - Scores over 50,000 notes use a sampled display with playback disabled. Export processes the full score.
 - XM conversion approximates instrument assignments and note lengths. Samples, envelopes, slides and vibrato may sound different or be omitted. Assign instruments in your DAW after conversion. Large modules may use multiple MIDI ports.
 

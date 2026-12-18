@@ -54,7 +54,35 @@ function hasDuplicatedTrackTail(buffer, { dataStart, end }) {
   return buffer.subarray(end).equals(buffer.subarray(end - trailing, end));
 }
 
+// Some writers omit the first channel status after a meta event. Insert
+// only those missing bytes, leaving deltas, meta payloads and other chunks
+// untouched. Offsets in the repair list refer to the original file.
+function restoreStatuses(buffer, chunks, fixes) {
+  if (buffer.length + fixes.length > MAX_FILE_SIZE)
+    throw new MidiError('补全状态字节后文件超过 64 MB。请简化文件后再导入。');
+  const output = Buffer.allocUnsafe(buffer.length + fixes.length);
+  let from = 0, added = 0;
+  for (const chunk of chunks) {
+    const before = added;
+    while (added < fixes.length && fixes[added].at < chunk.end) {
+      const { at, status } = fixes[added];
+      buffer.copy(output, from + added, from, at);
+      output[at + added] = status;
+      added++;
+      from = at;
+    }
+    if (added !== before)
+      output.writeUInt32BE(chunk.end - chunk.dataStart + added - before, chunk.start + before + 4);
+  }
+  buffer.copy(output, from + added, from);
+  return output;
+}
+
 function parseMidi(input, visitEvent, previewLimit = 1400) {
+  return readMidi(input, visitEvent, previewLimit, []);
+}
+
+function readMidi(input, visitEvent, previewLimit, fixes) {
   const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input);
   if (buffer.length > MAX_FILE_SIZE)
     throw new MidiError('文件超过 64 MB。请分割或简化 MIDI 后再导入。');
@@ -118,6 +146,7 @@ function parseMidi(input, visitEvent, previewLimit = 1400) {
     let cursor = dataStart,
       tick = 0,
       running = 0,
+      beforeMeta = 0,
       ended = false;
     while (cursor < end) {
       const delta = vlq(buffer, cursor, end);
@@ -129,7 +158,12 @@ function parseMidi(input, visitEvent, previewLimit = 1400) {
       if (status & 0x80) {
         cursor++;
       } else {
-        if (!running) throw new MidiError(`第 ${trackIndex + 1} 轨存在无效的运行状态。`);
+        if (!running) {
+          if (!beforeMeta || !fixes)
+            throw new MidiError(`第 ${trackIndex + 1} 轨存在无效的运行状态。`);
+          running = beforeMeta;
+          fixes.push({ at: cursor, status: running });
+        }
         status = running;
       }
       const dataOffset = cursor;
@@ -179,6 +213,9 @@ function parseMidi(input, visitEvent, previewLimit = 1400) {
         }
         cursor += count;
       } else if (status === 0xff || status === 0xf0 || status === 0xf7) {
+        // A previous status is usable only in this track, across meta
+        // events alone. SysEx and escape events cancel it unconditionally.
+        beforeMeta = status === 0xff ? running || beforeMeta : 0;
         running = 0;
         let meta = -1;
         if (status === 0xff) {
@@ -249,6 +286,18 @@ function parseMidi(input, visitEvent, previewLimit = 1400) {
     }
   }
   if (tracks.length !== declaredTracks) throw new MidiError('实际轨道数量与 MIDI 文件头不一致。');
+  if (fixes?.length) {
+    const normalized = restoreStatuses(buffer.subarray(0, offset), chunks, fixes);
+    // Strict second pass indexes all edits against the normalized bytes.
+    // Do not replay the caller's visitor or attempt another recovery.
+    const result = readMidi(normalized, undefined, previewLimit, null);
+    result.info.byteLength = buffer.length;
+    result.info.warnings = [...new Set([
+      `已补全元事件后省略的 ${fixes.length} 个 MIDI 状态字节，原文件未修改。`,
+      ...warnings, ...result.info.warnings,
+    ])];
+    return result;
+  }
   tempos.sort((a, b) => a.tick - b.tick || a.track - b.track || a.order - b.order);
   const tempoMap = [{ tick: 0, micros: DEFAULT_TEMPO }];
   for (const tempo of tempos) {

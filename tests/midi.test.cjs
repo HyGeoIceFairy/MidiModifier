@@ -139,6 +139,76 @@ test('running status and velocity-zero note-off remain byte-identical', () => {
   assert.deepEqual(output, expected);
 });
 
+test('recovers an omitted channel status after a loop marker without changing the score', () => {
+  const marker = event(1, [0xff, 6, 4, ...Buffer.from('loop')]);
+  const make = (explicit) => midi([
+    track([
+      tempo(0, 500000),
+      event(0, [0x99, 42, 80]),
+      event(11, [42, 0]),
+      marker,
+      event(0, [...(explicit ? [0x99] : []), 38, 90]),
+      event(12, [38, 0]),
+      eot(0),
+    ]),
+  ]);
+  const original = make(false), expected = make(true);
+  const seen = [];
+  const parsed = parseMidi(original, (track, tick) => seen.push([track, tick]));
+  assert.deepEqual(original, make(false));
+  assert.deepEqual(parsed.buffer, expected);
+  assert.equal(parsed.info.byteLength, original.length);
+  assert.equal(parsed.info.totalEvents, seen.length);
+  assert.equal(parsed.info.totalNotes, 2);
+  assert.match(parsed.info.warnings[0], /补全.*1 个/);
+  assert.deepEqual(parseMidi(expected).info.warnings, []);
+  assert.deepEqual(parsed.info.notes, parseMidi(expected).info.notes);
+  const events = independentParse(parsed.buffer).tracks[0];
+  assert.equal(events[3].text, 'loop');
+  assert.equal(events[4].channel, 9);
+  assert.equal(events[4].running, undefined);
+  assert.equal(splitDrumTrack(parsed, 0, 10).splitTracks, 2);
+});
+
+test('multiple repairs reindex tempo and tracks while retaining unknown chunks and new statuses', () => {
+  const meta = event(0, [0xff, 1, 0]);
+  const make = (explicit) => {
+    const repeat = (status, ...data) => event(130, explicit ? [status, ...data] : data);
+    const data = midi([
+      track([
+        event(0, [0xc3, 25]), meta, meta, repeat(0xc3, 26),
+        tempo(0, 500000), repeat(0xc3, 27), eot(0),
+      ]),
+      track([
+        tempo(0, 600000), event(0, [0x93, 60, 80]), meta, event(0, [0x94, 63, 70]),
+        meta, repeat(0x94, 63, 0), event(0, [0x83, 60, 0]), eot(1),
+      ]),
+    ], 1, 480, [chunk('test', Buffer.of(1, 2, 3))]);
+    return Buffer.concat([data, chunk('tail', Buffer.of(4, 5, 6))]);
+  };
+  const repaired = parseMidi(make(false)), expected = parseMidi(make(true));
+  assert.deepEqual(repaired.buffer, expected.buffer);
+  assert.deepEqual(repaired.tempos, expected.tempos);
+  assert.deepEqual(repaired.chunks, expected.chunks);
+  assert.match(repaired.info.warnings[0], /补全.*3 个/);
+  for (const mode of ['constant', 'relative', 'regrid']) {
+    assert.deepEqual(convertMidi(repaired, 150, mode), convertMidi(expected, 150, mode));
+  }
+});
+
+test('never invents a status at track start, across SysEx, or for truncated data', () => {
+  const marker = event(0, [0xff, 6, 0]);
+  const start = event(0, [0x90, 60, 80]), omitted = event(12, [60, 0]);
+  const valid = track([start, omitted, eot(0)]);
+  assert.throws(() => parseMidi(midi([valid, track([marker, omitted, eot(0)])])), /运行状态/);
+  for (const status of [0xf0, 0xf7]) {
+    const sys = event(0, [status, 1, 0xf7]);
+    const bad = track([start, marker, sys, marker, omitted, eot(0)]);
+    assert.throws(() => parseMidi(midi([bad])), /运行状态/);
+  }
+  assert.throws(() => parseMidi(midi([track([start, marker, event(0, [60])])])), MidiError);
+});
+
 test('preserves SysEx, text, controller, program change, pitch bend and unknown chunks', () => {
   const bytes = midi(
     [

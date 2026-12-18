@@ -1,6 +1,6 @@
 {
   "name": "midimodifier",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Offline MIDI editor and XM to MIDI converter",
   "private": true,
   "type": "module",

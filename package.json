@@ -1,0 +1,66 @@
+{
+  "name": "midimodifier",
+  "version": "2.1.0",
+  "description": "Offline MIDI editor and XM to MIDI converter",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "author": "MidiModifier",
+  "repository": "github:HyGeoIceFairy/MidiModifier",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "test": "node --test tests/*.test.cjs",
+    "test:ui": "playwright test",
+    "test:portable": "node scripts/smoke-portable.cjs",
+    "package": "node scripts/ensure-electron.cjs && npm run build && electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "lucide-react": "^0.577.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "electron": "^44.6.0",
+    "electron-builder": "^26.15.3",
+    "midi-file": "^1.2.4",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.3"
+  },
+  "overrides": {
+    "@electron/get": "^5.0.0"
+  },
+  "build": {
+    "appId": "studio.midimodifier.desktop",
+    "productName": "MidiModifier",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "assets/icon.ico",
+      "assets/Glass Harbor.xm",
+      "package.json",
+      "LICENSE",
+      "!node_modules/*/{dist,cjs}/**/*",
+      "!node_modules/*/*.{js,mjs,ts,md}"
+    ],
+    "asar": true,
+    "electronDist": "node_modules/electron/dist",
+    "win": {
+      "target": "portable",
+      "icon": "assets/icon.ico",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "MidiModifier-${version}-Windows.exe"
+    }
+  }
+}
